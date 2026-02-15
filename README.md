@@ -27,7 +27,7 @@ A modern, user-friendly React application for downloading media content from var
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
+git clone https://github.com/JohnNtirintis/media-downloader-client
 cd media-downloader-client
 ```
 
@@ -43,7 +43,7 @@ cp .env.example .env
 
 Edit `.env` to configure:
 ```env
-VITE_API_BASE_URL=http://localhost:8000
+VITE_API_BASE_URL=http://localhost:XXXX (replace with your backend API URL and PORT)
 VITE_API_TIMEOUT=600000
 ```
 
@@ -99,20 +99,15 @@ src/
 
 The client expects a backend API with the following endpoint:
 
-**GET** `/download-videos`
+**POST** `/download-videos`
 
-Query Parameters:
+Request Body:
 - `urls` (string): Comma-separated or newline-separated URLs
 - `file_format` (string): Either 'mp3' or 'mp4'
 - `download_folder` (string, optional): Server-side download folder
 
 Response:
-- Returns a blob with appropriate Content-Disposition header
-
-## Environment Variables
-
-- `VITE_API_BASE_URL`: Backend API base URL (default: http://localhost:8000)
-- `VITE_API_TIMEOUT`: API request timeout in milliseconds (default: 600000)
+- Returns a DownloadResponse object containing the download status and file URL.
 
 ## Scripts
 

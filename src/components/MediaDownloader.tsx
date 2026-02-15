@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import axios from 'axios'
+import { downloadMedia } from '../services/api'
 import FormatSelector from './FormatSelector'
 import URLInput from './URLInput'
 import DownloadButton from './DownloadButton'
@@ -14,8 +15,6 @@ export default function MediaDownloader() {
   const [status, setStatus] = useState<Status>('idle')
   const [message, setMessage] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-
-  const API_BASE_URL = 'http://localhost:8000'
 
   const validateUrls = (urlString: string): boolean => {
     if (!urlString.trim()) {
@@ -34,46 +33,29 @@ export default function MediaDownloader() {
     setMessage('Starting download...')
 
     try {
-      // Prepare the request with responseType as blob to trigger save dialog
-      const urlParams = new URLSearchParams({
+      // Use the API service
+      const response = await downloadMedia({
         urls: urls.trim(),
         file_format: format,
       })
 
-      const response = await axios.get(`${API_BASE_URL}/download-videos?${urlParams}`, {
-        responseType: 'blob',
-        timeout: 600000,
-      })
-
-      console.log('Download response:', response)
-
-      // Get filename from response headers or use default
-      const contentDisposition = response.headers['content-disposition']
-      let filename = contentDisposition.match(/filename="?([^"]+)"?/) + format
-
-      console.log('*************************')
-      console.log('filename : ', filename)
-      console.log('*************************')
+      // Check results
+      const successCount = response.results.filter(r => r.success).length
+      const failCount = response.results.filter(r => !r.success).length
       
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/)
-        if (filenameMatch) {
-          filename = filenameMatch[1]
-        }
+      if (failCount === 0) {
+        setStatus('success')
+        setMessage(`Successfully downloaded ${successCount} video(s) to the server!`)
+      } else if (successCount === 0) {
+        setStatus('error')
+        const errors = response.results.map(r => `${r.url}: ${r.error}`).join('\n')
+        setMessage(`All downloads failed:\n${errors}`)
+      } else {
+        setStatus('success')
+        setMessage(`Downloaded ${successCount} video(s). ${failCount} failed.\n\nCheck console for details.`)
+        console.log('Download results:', response.results)
       }
-
-      // Create blob and trigger browser's save dialog
-      const url = window.URL.createObjectURL(new Blob([response.data]))
-      const link = document.createElement('a')
-      link.href = url
-      link.setAttribute('download', filename)
-      document.body.appendChild(link)
-      link.click()
-      link.parentNode?.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      setStatus('success')
-      setMessage(`Download started!\n\nSave the file to your desired location when the dialog appears.`)
+      
       setUrls('') // Clear the input on success
       setTimeout(() => {
         setStatus('idle')
@@ -81,8 +63,8 @@ export default function MediaDownloader() {
     } catch (error) {
       setStatus('error')
       if (axios.isAxiosError(error)) {
-        if (error.code === 'ECONNREFUSED') {
-          setMessage('Cannot connect to server. Make sure the server is running on http://localhost:8000')
+        if (error.code === 'ERR_NETWORK' || error.code === 'ECONNREFUSED') {
+          setMessage('Cannot connect to server. Make sure the server is running and CORS is configured properly.')
         } else if (error.response?.status === 404) {
           setMessage('Server endpoint not found. Check server configuration.')
         } else {

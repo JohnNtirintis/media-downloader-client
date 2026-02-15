@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance } from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://localhost:7085'
 const API_TIMEOUT = import.meta.env.VITE_API_TIMEOUT || 600000
 
 const apiClient: AxiosInstance = axios.create({
@@ -30,35 +30,27 @@ export interface DownloadRequest {
   download_folder?: string
 }
 
+export interface DownloadResult {
+  url: string
+  success: boolean
+  error?: string
+}
+
 export interface DownloadResponse {
-  status: number
-  message: string
+  results: DownloadResult[]
 }
 
 export const downloadMedia = async (
   request: DownloadRequest
-): Promise<{ blob: Blob; filename: string }> => {
-    const response = await apiClient.get('/download-videos', {
-      params: {
+): Promise<DownloadResponse> => {
+    const response = await apiClient.post<DownloadResponse>('/download-videos', 
+      {
         urls: request.urls,
-        file_format: request.file_format,
-        download_folder: request.download_folder || './downloads',
-      },
-      responseType: 'blob',
-    })
-    
-    // Extract filename from Content-Disposition header
-    let filename = `download_${new Date().getTime()}.${request.file_format}`
-    const contentDisposition = response.headers['content-disposition']
-    
-    if (contentDisposition) {
-      const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/)
-      if (filenameMatch) {
-        filename = filenameMatch[1]
+        file_format: request.file_format
       }
-    }
+    )
     
-    return { blob: response.data, filename }
+    return response.data
 }
 
 export const healthCheck = async (): Promise<boolean> => {
